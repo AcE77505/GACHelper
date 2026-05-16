@@ -1,0 +1,14 @@
+[
+  {
+    "packageName": "com.taobao.taobao",
+    "name": "淘宝"
+  },
+  {
+    "packageName": "com.eg.android.AlipayGphone",
+    "name": "支付宝"
+  },
+  {
+    "packageName": "tv.danmaku.bili",
+    "name": "哔哩哔哩"
+  }
+]
