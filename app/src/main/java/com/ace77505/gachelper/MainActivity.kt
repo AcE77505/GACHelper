@@ -5,14 +5,16 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MenuItem
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SearchView
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.android.material.appbar.MaterialToolbar
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.MaterialToolbar
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,12 +22,14 @@ import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
+    private lateinit var toolbar: MaterialToolbar
     private val appItems = mutableListOf<AppItem>()
     private lateinit var adapter: AppAdapter
 
     private var showSystemApps = false
     private var reverseOrder = false
     private var sortMode = SortMode.UPDATE_TIME
+    private var searchQuery = ""
 
     private val targetJsonPath = "/data/user/0/com.huawei.gameassistant/custom.json"
 
@@ -33,7 +37,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        toolbar = findViewById(R.id.toolbar)
         setSupportActionBar(toolbar)
 
         recyclerView = findViewById(R.id.rvApps)
@@ -51,9 +55,10 @@ class MainActivity : AppCompatActivity() {
         addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: android.view.Menu, menuInflater: android.view.MenuInflater) {
                 menuInflater.inflate(R.menu.main_menu, menu)
+                configureSearch(menu.findItem(R.id.action_search))
             }
 
-            override fun onMenuItemSelected(menuItem: android.view.MenuItem): Boolean {
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 when (menuItem.itemId) {
                     R.id.action_show_system -> {
                         menuItem.isChecked = !menuItem.isChecked
@@ -81,6 +86,48 @@ class MainActivity : AppCompatActivity() {
                 return false
             }
         }, this, Lifecycle.State.RESUMED)
+    }
+
+    private fun configureSearch(searchItem: MenuItem) {
+        val searchView = searchItem.actionView as SearchView
+        searchView.queryHint = "搜索应用名称或包名"
+        searchView.maxWidth = Int.MAX_VALUE
+
+        searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
+            override fun onMenuItemActionExpand(item: MenuItem): Boolean {
+                toolbar.title = ""
+                toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_clear_material)
+                toolbar.setNavigationOnClickListener {
+                    searchView.setQuery("", false)
+                    searchView.clearFocus()
+                    item.collapseActionView()
+                }
+                return true
+            }
+
+            override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
+                searchQuery = ""
+                toolbar.setNavigationIcon(null)
+                toolbar.setNavigationOnClickListener(null)
+                toolbar.setTitle(R.string.app_name)
+                sortAndDisplay()
+                return true
+            }
+        })
+
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                searchQuery = query.orEmpty().trim()
+                sortAndDisplay()
+                return true
+            }
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                searchQuery = newText.orEmpty().trim()
+                sortAndDisplay()
+                return true
+            }
+        })
     }
 
     private fun checkQueryAllPackagesPermission() {
@@ -130,7 +177,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sortAndDisplay() {
-        val filtered = appItems.filter { showSystemApps || !it.isSystem }.toMutableList()
+        val keyword = searchQuery.lowercase()
+        val filtered = appItems
+            .asSequence()
+            .filter { showSystemApps || !it.isSystem }
+            .filter {
+                keyword.isBlank() ||
+                    it.name.lowercase().contains(keyword) ||
+                    it.packageName.lowercase().contains(keyword)
+            }
+            .toMutableList()
+
         val comparator = when (sortMode) {
             SortMode.UPDATE_TIME -> compareByDescending<AppItem> { it.updateTime }
             SortMode.SIZE -> compareByDescending<AppItem> { it.size }
