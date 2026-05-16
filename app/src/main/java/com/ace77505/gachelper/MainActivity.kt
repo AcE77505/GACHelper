@@ -5,13 +5,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.CheckBox
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.appbar.MaterialToolbar
 import androidx.recyclerview.widget.RecyclerView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +20,6 @@ import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
-    private lateinit var reverseCheckBox: CheckBox
     private val appItems = mutableListOf<AppItem>()
     private lateinit var adapter: AppAdapter
 
@@ -34,17 +33,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        recyclerView = findViewById(R.id.rvApps)
-        reverseCheckBox = findViewById(R.id.cbReverse)
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
 
+        recyclerView = findViewById(R.id.rvApps)
         adapter = AppAdapter(appItems) { onItemCheckedChanged(it) }
         recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
-
-        reverseCheckBox.setOnCheckedChangeListener { _, isChecked ->
-            reverseOrder = isChecked
-            sortAndDisplay()
-        }
 
         setupMenu()
         checkQueryAllPackagesPermission()
@@ -73,6 +68,12 @@ class MainActivity : AppCompatActivity() {
                     }
                     R.id.action_sort_size -> {
                         sortMode = SortMode.SIZE
+                        sortAndDisplay()
+                        return true
+                    }
+                    R.id.action_reverse -> {
+                        menuItem.isChecked = !menuItem.isChecked
+                        reverseOrder = menuItem.isChecked
                         sortAndDisplay()
                         return true
                     }
